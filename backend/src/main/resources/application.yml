@@ -1,0 +1,8 @@
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/claimflow}
+    username: ${DB_USER:claimflow}
+    password: ${DB_PASSWORD:claimflow_dev}
+  jpa:
+    hibernate.ddl-auto: validate
+    open-in-view: false
