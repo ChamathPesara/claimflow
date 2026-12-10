@@ -1,0 +1,4 @@
+# Dev only: adds fake users. Never activate this profile in production.
+spring:
+  flyway:
+    locations: classpath:db/migration,classpath:db/dev
