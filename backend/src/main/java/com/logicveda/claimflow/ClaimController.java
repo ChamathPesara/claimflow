@@ -14,14 +14,17 @@ import org.springframework.web.server.ResponseStatusException;
 public class ClaimController {
     record NewClaim(long memberPk, long branchId, LocalDate admissionDate) {}
     record StageMove(String toStage, String reason) {}
+    record Approve(long amountPaise) {}
 
     private static final String SELECT = """
-        select id,claim_number,stage,admission_date,branch_id,insurer_id,member_pk from claim
+        select id,claim_number,stage,admission_date,branch_id,insurer_id,member_pk,held_paise,
+          round(extract(epoch from first_response_at - created_at) - query_seconds) as response_seconds from claim
         where company_id=? and (?::bigint is null or insurer_id=?)""";
     private final ClaimService service;
     private final StageService stages;
+    private final ApprovalService approvals;
     private final JdbcTemplate jdbc;
-    public ClaimController(ClaimService s, StageService st, JdbcTemplate j) { service = s; stages = st; jdbc = j; }
+    public ClaimController(ClaimService s, StageService st, ApprovalService a, JdbcTemplate j) { service = s; stages = st; approvals = a; jdbc = j; }
 
     @PostMapping
     @PreAuthorize("hasRole('DESK_EXECUTIVE')")
@@ -35,6 +38,11 @@ public class ClaimController {
         return stages.move(u, id, m.toStage(), m.reason());
     }
 
+    @PostMapping("/{id}/approve")
+    public Map<String, Object> approve(@AuthenticationPrincipal AppUser u, @PathVariable long id, @RequestBody Approve a) {
+        return approvals.approve(u, id, a.amountPaise());
+    }
+
     /** Other company's or other insurer's claim gives 404, never 403. */
     @GetMapping("/{id}")
     public Map<String, Object> one(@AuthenticationPrincipal AppUser u, @PathVariable long id) {
@@ -43,10 +51,11 @@ public class ClaimController {
         Map<String, Object> out = new LinkedHashMap<>(rows.get(0));
         if (out.get("member_pk") != null) {
             jdbc.query("""
-                select f.balance_paise, f.used_amount_supplied from member m
+                select f.balance_paise, f.used_amount_supplied, f.held_paise from member m
                 join member_family f on f.company_id=m.company_id and f.id=m.family_id
                 where m.company_id=? and m.id=?""", rs -> {
                     out.put("balance_paise", rs.getLong(1));
+                    out.put("available_paise", rs.getLong(1) - rs.getLong(3));
                     if (!rs.getBoolean(2)) out.put("warning", "Amount already used this year not supplied; balance equals sum insured");
                 }, u.companyId(), out.get("member_pk"));
         }
