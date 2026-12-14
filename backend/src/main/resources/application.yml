@@ -10,3 +10,8 @@ spring:
     multipart:
       max-file-size: 50MB
       max-request-size: 50MB
+
+server:
+  port: ${PORT:18080}
+  error:
+    include-message: always

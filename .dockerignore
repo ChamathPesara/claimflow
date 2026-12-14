@@ -1,0 +1,5 @@
+node_modules
+target
+*.csv
+.git
+frontend/dist

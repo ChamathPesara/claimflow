@@ -1,0 +1,20 @@
+# Demo deployment. SPRING_PROFILES_ACTIVE=dev creates fake users with a known password and fake members:
+# use it for the demo only, and never load the real member file here.
+services:
+  - type: web
+    name: claimflow
+    runtime: docker
+    plan: free
+    healthCheckPath: /
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: dev
+      - key: DB_URL            # jdbc:postgresql://<internal host>:5432/<database>, set once in the dashboard
+        sync: false
+      - key: DB_USER
+        fromDatabase: { name: claimflow-db, property: user }
+      - key: DB_PASSWORD
+        fromDatabase: { name: claimflow-db, property: password }
+databases:
+  - name: claimflow-db
+    plan: free

@@ -21,6 +21,11 @@ public class LookupController {
         return m;
     }
 
+    @GetMapping("/hospitals")
+    public List<Map<String, Object>> hospitals(@AuthenticationPrincipal AppUser u) {
+        return jdbc.queryForList("select id,name from hospital where company_id=? and active order by name", u.companyId());
+    }
+
     @GetMapping("/branches")
     public List<Map<String, Object>> branches(@AuthenticationPrincipal AppUser u) {
         return jdbc.queryForList("select id,code,name from branch where company_id=? order by code", u.companyId())
