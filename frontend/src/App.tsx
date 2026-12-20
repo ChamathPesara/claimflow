@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api, ApiError, openBlob, rupees, setAuth, toPaise } from './api'
 import Admin from './Admin'
+import Corrections from './Corrections'
 import Documents from './Documents'
 
 type Any = Record<string, any>
@@ -131,6 +132,7 @@ function BillView({ bill, claimId }: { bill: Any; claimId: number }) {
     <section className="card"><div className="row" style={{ justifyContent: 'space-between' }}><h3>Final bill, version {bill.version}</h3>
       <button className="sec" onClick={() => openBlob(`/api/claims/${claimId}/bill-sheet.pdf`)}>Print processing sheet</button></div>
       <p className="sub">Room rule used: <b>{bill.room_rule}</b></p>
+      {bill.correction_reason && <p className="banner warn">Recalculated from version {bill.corrects_version}: {bill.correction_reason}</p>}
       <div className="tablebox"><table><thead><tr><th>#</th><th>Category</th><th>Item</th><th className="right">Billed</th><th className="right">Deducted</th><th>Reason</th><th className="right">Admissible</th></tr></thead><tbody>
         {bill.lines.map((l: Any) => <tr key={l.line_no}><td>{l.line_no}</td><td>{label(l.category)}</td><td>{l.description}</td><td className="right">{rupees(l.billed_paise)}</td><td className="right">{rupees(l.deducted_paise)}</td>
           <td>{l.reason && <span className={'chip ' + (l.reason === 'Non-payable' ? 'bad' : 'warn')}>{l.reason}</span>}</td><td className="right">{rupees(l.admissible_paise)}</td></tr>)}
@@ -196,10 +198,11 @@ export default function App() {
     <>
       <header className="top"><div><div className="row"><div className="brand"><div className="logo">CF</div><div><b>ClaimFlow</b><small>Hyderabad TPA Desk</small></div></div>
         <nav><button className={tab === 'desk' ? 'on' : ''} onClick={() => { setTab('desk'); setOpen(null) }}>Claims desk</button>
-          {me.role === 'ADMINISTRATOR' || me.role === 'ADMIN' ? <button className={tab === 'admin' ? 'on' : ''} onClick={() => setTab('admin')}>Admin</button> : null}</nav></div>
+          {['MEDICAL_OFFICER', 'SENIOR_MEDICAL_OFFICER', 'ADMIN'].includes(me.role) && <button className={tab === 'corr' ? 'on' : ''} onClick={() => { setTab('corr'); setOpen(null) }}>Bill corrections</button>}
+          {me.role === 'ADMIN' && <button className={tab === 'admin' ? 'on' : ''} onClick={() => setTab('admin')}>Admin</button>}</nav></div>
         <div className="row"><span>{me.username}</span><span className="chip">{label(me.role).toLowerCase()}</span>
           <button className="sec" onClick={() => { setAuth('', ''); setMe(null); setOpen(null); setTab('desk') }}>Sign out</button></div></div></header>
-      {tab === 'admin' ? <Admin /> : open !== null ? <ClaimView key={open} id={open} me={me} onBack={() => setOpen(null)} />
+      {tab === 'corr' ? <Corrections onOpen={id => { setTab('desk'); setOpen(id) }} /> : tab === 'admin' ? <Admin /> : open !== null ? <ClaimView key={open} id={open} me={me} onBack={() => setOpen(null)} />
         : <main>{me.role === 'DESK_EXECUTIVE' && <Register onOpen={setOpen} />}<ClaimList onOpen={setOpen} /></main>}
     </>
   )

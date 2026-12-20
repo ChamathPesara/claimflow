@@ -4,3 +4,9 @@ dist/
 .env
 *.csv
 *.log
+
+*.zip
+.vscode/
+*.csv
+Questions for Dr Reddy*.md
+.env

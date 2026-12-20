@@ -12,7 +12,7 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping("/api/claims")
 public class ClaimController {
-    record NewClaim(long memberPk, long branchId, LocalDate admissionDate, Long hospitalId, String diagnosis, String plannedTreatment) {}
+    record NewClaim(long memberPk, long branchId, LocalDate admissionDate, Long hospitalId, String diagnosis, String plannedTreatment, String claimType) {}
     record StageMove(String toStage, String reason) {}
     record Approve(long amountPaise) {}
     record Reopen(String reason) {}
@@ -37,7 +37,7 @@ public class ClaimController {
     @PreAuthorize("hasRole('DESK_EXECUTIVE')")
     public Map<String, Object> register(@AuthenticationPrincipal AppUser u, @RequestBody NewClaim r) {
         if (!u.branchIds().contains(r.branchId())) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
-        return service.register(u.companyId(), u.id(), r.branchId(), r.memberPk(), r.admissionDate(), r.hospitalId(), r.diagnosis(), r.plannedTreatment());
+        return service.register(u.companyId(), u.id(), r.branchId(), r.memberPk(), r.admissionDate(), r.hospitalId(), r.diagnosis(), r.plannedTreatment(), r.claimType());
     }
 
     @PostMapping("/{id}/stage")

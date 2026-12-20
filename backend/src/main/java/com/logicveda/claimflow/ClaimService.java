@@ -26,6 +26,12 @@ public class ClaimService {
     @Transactional
     public Map<String, Object> register(long companyId, long userId, long branchId, long memberPk, LocalDate admission,
                                         Long hospitalId, String diagnosis, String plannedTreatment) {
+        return register(companyId, userId, branchId, memberPk, admission, hospitalId, diagnosis, plannedTreatment, null);
+    }
+
+    @Transactional
+    public Map<String, Object> register(long companyId, long userId, long branchId, long memberPk, LocalDate admission,
+                                        Long hospitalId, String diagnosis, String plannedTreatment, String claimType) {
         List<Long> ins = jdbc.queryForList("""
             select p.insurer_id from member m join policy p on p.company_id=m.company_id and p.id=m.policy_id
             where m.company_id=? and m.id=?""", Long.class, companyId, memberPk);
@@ -44,6 +50,9 @@ public class ClaimService {
             if (ok == 0) throw err(HttpStatus.UNPROCESSABLE_ENTITY, "hospital is not on the network list");
         } else if (network > 0) throw err(HttpStatus.UNPROCESSABLE_ENTITY, "choose a network hospital");
 
+        String type = claimType == null || claimType.isBlank() ? "CASHLESS" : claimType.trim().toUpperCase();
+        if (!type.equals("CASHLESS") && jdbc.queryForObject("select count(*) from required_document where company_id=? and claim_type=?", Integer.class, companyId, type) == 0)
+            throw err(HttpStatus.UNPROCESSABLE_ENTITY, "unknown claim type");
         LocalDate today = LocalDate.now();
         int fy = today.getMonthValue() >= 4 ? today.getYear() : today.getYear() - 1; // assumed Apr-Mar
         int n = jdbc.queryForObject("""
@@ -54,9 +63,9 @@ public class ClaimService {
         String code = jdbc.queryForObject("select code from branch where company_id=? and id=?", String.class, companyId, branchId);
         String number = "%s/%d-%02d/%06d".formatted(code, fy, (fy + 1) % 100, n); // format assumed
         long id = jdbc.queryForObject("""
-            insert into claim(company_id,branch_id,insurer_id,member_pk,claim_number,stage,admission_date,hospital_id,diagnosis,planned_treatment)
-            values(?,?,?,?,?,'REGISTERED',?,?,?,?) returning id""", Long.class,
-            companyId, branchId, ins.get(0), memberPk, number, java.sql.Date.valueOf(admission), hospitalId, diagnosis, plannedTreatment);
+            insert into claim(company_id,branch_id,insurer_id,member_pk,claim_number,stage,admission_date,hospital_id,diagnosis,planned_treatment,claim_type)
+            values(?,?,?,?,?,'REGISTERED',?,?,?,?,?) returning id""", Long.class,
+            companyId, branchId, ins.get(0), memberPk, number, java.sql.Date.valueOf(admission), hospitalId, diagnosis, plannedTreatment, type);
         jdbc.update("""
             insert into claim_stage_history(company_id,claim_id,from_stage,to_stage,changed_by,branch_id)
             values(?,?,null,'REGISTERED',?,?)""", companyId, id, userId, branchId);

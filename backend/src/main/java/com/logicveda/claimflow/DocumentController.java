@@ -51,14 +51,24 @@ public class DocumentController {
             .body((byte[]) r.get(0).get("content"));
     }
 
-    /** One document name per line; replaces the list for cashless claims. */
+    /** One document name per line; replaces the list for the claim type (default CASHLESS, the only type in Release 1.0 scope). */
     @PostMapping(value = "/api/admin/required-documents", consumes = "text/plain")
     @PreAuthorize("hasRole('ADMIN')")
-    public Map<String, Object> setRequired(@AuthenticationPrincipal AppUser u, @RequestBody String text) {
-        jdbc.update("delete from required_document where company_id=? and claim_type='CASHLESS'", u.companyId());
+    public Map<String, Object> setRequired(@AuthenticationPrincipal AppUser u, @RequestBody String text,
+                                           @RequestParam(defaultValue = "CASHLESS") String claimType) {
+        if (!claimType.matches("[A-Z_]{3,30}")) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "claim type must be capital letters and underscores");
+        jdbc.update("delete from required_document where company_id=? and claim_type=?", u.companyId(), claimType);
         int n = 0;
         for (String line : text.split("\\R")) if (!line.isBlank())
-            n += jdbc.update("insert into required_document(company_id,claim_type,name) values(?,'CASHLESS',?) on conflict do nothing", u.companyId(), line.trim());
+            n += jdbc.update("insert into required_document(company_id,claim_type,name) values(?,?,?) on conflict do nothing", u.companyId(), claimType, line.trim());
         return Map.of("count", n);
+    }
+
+    /** Claim types that can be chosen at registration: cashless, plus any type that has a required-document list. */
+    @GetMapping("/api/claim-types")
+    public List<String> claimTypes(@AuthenticationPrincipal AppUser u) {
+        Set<String> t = new TreeSet<>(jdbc.queryForList("select distinct claim_type from required_document where company_id=?", String.class, u.companyId()));
+        t.add("CASHLESS");
+        return new ArrayList<>(t);
     }
 }

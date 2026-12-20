@@ -1,0 +1,6 @@
+# Design notes: correcting bills processed under the old room-rent rule (client chose option B)
+- The list shows claims at FINAL_BILL_RECEIVED, FINALLY_APPROVED or CLOSED whose latest bill used a different rule from the one the room_rule table now gives for the insurer and admission date. It is computed from data, so it needs no insurer name in the code.
+- Recalculation reuses the stored lines, non-payable decisions, room limit and co-pay of the earlier version and changes only the rule. It saves a new bill version that points at the one it replaces, with the reason. Nothing is overwritten.
+- Before final approval the new amount is simply used at final approval. After final approval (or closing) the family balance moves by the difference and the final amount on the claim is updated. The amount is limited by the balance available, and a total above Rs. 2,00,000 needs a senior medical officer.
+- Both printed documents read the latest bill and the claim's amounts, so a corrected claim prints the corrected figures. A corrected authorisation letter for the hospital is a manual decision (question to the client: who authorises it).
+- A preview shows old and new amounts without saving anything.
